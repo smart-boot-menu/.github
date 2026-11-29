@@ -62,6 +62,7 @@ Our objective is to advance the state of the art, not duplicate it. Write origin
 | UEFI graphics, Linux Wayland/GParted, GPUs | [`research/hardware/gpu-and-graphics-acceleration.md`](https://github.com/smart-boot-menu/research/blob/main/hardware/gpu-and-graphics-acceleration.md) & `ADR-002` |
 | Minimal Linux `sbm-core` (`mkosi`, Fedora/Asahi) | [`research/architecture/minimal-linux-core-os.md`](https://github.com/smart-boot-menu/research/blob/main/architecture/minimal-linux-core-os.md) & `ADR-003` |
 | Benchmarks, QEMU tests, fault injection | [`docs/testing/benchmarks.md`](https://github.com/smart-boot-menu/docs/blob/main/testing/benchmarks.md) & `ADR-008` |
+| Connecting to a live Recovery Linux machine | [`agent-reference.md` §7](agent-reference.md#7-checking-and-connecting-to-a-live-recovery-linux-machine) & [HP bare-metal notes](https://github.com/smart-boot-menu/docs/blob/main/hardware/hp-pavilion-16-baremetal-notes.md) |
 | Changing a shared interface | [`agent-reference.md` §1](agent-reference.md#1-shared-interface-change-protocol) |
 | Validation & recording benchmarks | [`agent-reference.md` §2–§3](agent-reference.md#2-standard-rust-validation-checklist) |
 

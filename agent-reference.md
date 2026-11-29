@@ -137,3 +137,65 @@ Operational guardrails on shared 16 GiB developer laptops:
 - **Native architecture by default:** Never run `x86_64` TCG emulation or dual-arch builds on Apple Silicon unless explicitly qualifying cross-architecture or release behavior.
 - **Preview ownership:** Interactive native SBM UI preview (`just preview`) is owned by Agent 18; do not duplicate interactive UI preview tooling. Static mock previews (`just preview-uefi`) and mocked UI modes must be clearly labeled `MOCK` and never count as release qualification.
 - **Safe storage hygiene:** Cleanup commands default to dry-run (`just clean-dry-run`, `just storage`). Never delete `sbm-core/build/evidence/`, `install/build/out/release/`, `sbm-lab/var/runs/int-*`, `sbm-catalog/cache/`, backing images, or `~/.cargo/registry/`.
+
+## 7. Checking and Connecting to a Live Recovery Linux Machine
+
+Keep physical-device access separate from QEMU lab availability. `just status` reports shared lab resources and reservations; it does not tell you whether a physical laptop is online. Do not start a competing VM until the resource check is clear.
+
+### Check whether the paired device is reachable
+
+Recovery Linux must have Wi-Fi/LAN and remote access enabled during provisioning. Prefer the paired device shown in SBM Manager's **Remote & OTA** tab and select its card before using **Ping / Status**. The status request is authenticated and reports the host address, Recovery Linux version, and detected disks. This checks the actual recovery service, unlike ICMP ping alone.
+
+From the repository root, the CLI checks the most recently paired host:
+
+```sh
+./install/target/release/sbm-manager-cli ota status
+```
+
+Use the pairing's exact hostname when selecting a different saved device (the example below uses the default name):
+
+```sh
+./install/target/release/sbm-manager-cli ota status --host sbm-recovery.local
+```
+
+On macOS, resolve a paired mDNS name with `dns-sd -G v4 <pairing-hostname>.local`; on Linux, use `getent ahostsv4 <pairing-hostname>.local`. If mDNS is failing but the laptop's local UI is available, use the current IPv4 address shown in its header. With multiple paired devices, select the correct device in SBM Manager before using an IP address: an IP does not identify which saved pairing token to use. Do not scan the LAN or copy bearer tokens into logs, documentation, or shared command history.
+
+To inspect the screen or save a screenshot without SSH:
+
+```sh
+./install/target/release/sbm-manager-cli remote screen
+./install/target/release/sbm-manager-cli remote screenshot --out /tmp/recovery-screen.png
+```
+
+If status fails, record whether hostname resolution succeeded, whether the host responds on the network, and whether authenticated API status succeeded. A failed ping by itself does not prove the machine or Recovery Linux is down. The HP-specific probe history and its known hostname workflow are in the [bare-metal notes](https://github.com/smart-boot-menu/docs/blob/main/hardware/hp-pavilion-16-baremetal-notes.md).
+
+### Connect over SSH without accepting an unverified host key
+
+Use the **Logs & Shell** panel in Recovery Linux to read the live ED25519 host fingerprint. If SBM Manager has the persistent pairing backup, its expected fingerprint can also be derived from the saved host key:
+
+```sh
+# macOS default pairing store
+ssh-keygen -lf "$HOME/Library/Application Support/SBM-Manager/ssh-host-keys/sbm-recovery"
+
+# Linux default pairing store
+ssh-keygen -lf "$HOME/.config/sbm-manager/ssh-host-keys/sbm-recovery"
+```
+
+Replace the final `sbm-recovery` filename with the paired hostname if the device was provisioned with a custom name.
+
+Fetch the presented public key into a temporary known-hosts file and compare its fingerprint to the live UI and saved pairing before connecting:
+
+```sh
+ssh-keyscan -t ed25519 sbm-recovery.local > /tmp/sbm-host-key
+ssh-keygen -lf /tmp/sbm-host-key
+ssh -i ~/.ssh/sbm_remote_ed25519 \
+  -o UserKnownHostsFile=/tmp/sbm-host-key \
+  -o StrictHostKeyChecking=yes \
+  root@sbm-recovery.local
+```
+
+Replace the example hostname with the exact pairing hostname. If using a current IP, use that same IP in both commands. Use the operator login key path saved for the pairing if it is not `~/.ssh/sbm_remote_ed25519`. The `remote ssh --print-only` convenience command currently uses OpenSSH `StrictHostKeyChecking=accept-new`; it is not a substitute for this fingerprint check on first contact. A changed fingerprint for a persistent pairing is an identity mismatch: stop and investigate rather than deleting the old known-hosts entry. Never disable host-key checking.
+
+### Generated files and disk-image hygiene
+
+Keep raw media, QCOW2/IMG/ISO files, test disks, and build outputs in the repository's ignored `build/` or `sbm-lab/var/` paths. Before staging or cleaning a candidate, verify the applicable rule with `git check-ignore -v <path>`; `git status` omits ignored files. Check `git ls-files` for accidentally tracked image files, and never force-add generated images, credentials, private keys, or local machine data. Preserve the evidence and backing-image paths listed in §6.
